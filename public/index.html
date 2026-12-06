@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JARVIS AI</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #030a14;
+  color: #00d9ff;
+  font-family: Arial, sans-serif;
+  text-align: center;
+}
+
+header {
+  padding: 25px;
+  letter-spacing: 5px;
+  border-bottom: 1px solid #075b80;
+}
+
+h1 {
+  font-size: 35px;
+  text-shadow: 0 0 15px #00d9ff;
+}
+
+.status {
+  color: #00ffae;
+  font-size: 13px;
+}
+
+.core {
+  width: 190px;
+  height: 190px;
+  border: 3px solid #00d9ff;
+  border-radius: 50%;
+  margin: 55px auto 25px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 25px #008cff,
+              inset 0 0 25px #008cff;
+  animation: pulse 2s infinite;
+}
+
+.core span {
+  font-size: 55px;
+}
+
+@keyframes pulse {
+  50% {
+    box-shadow: 0 0 45px #00d9ff,
+                inset 0 0 35px #008cff;
+  }
+}
+
+button {
+  background: transparent;
+  color: #00d9ff;
+  border: 1px solid #00d9ff;
+  padding: 14px 25px;
+  border-radius: 30px;
+  font-size: 16px;
+  margin: 8px;
+}
+
+button:active {
+  background: #075b80;
+}
+
+#chat {
+  margin: 25px 15px;
+  padding: 15px;
+  min-height: 90px;
+  border: 1px solid #075b80;
+  border-radius: 12px;
+  color: white;
+  text-align: left;
+}
+
+input {
+  width: 65%;
+  padding: 13px;
+  border-radius: 20px;
+  border: 1px solid #00d9ff;
+  background: #071526;
+  color: white;
+}
+
+footer {
+  margin-top: 40px;
+  padding: 20px;
+  color: #537c91;
+  font-size: 12px;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>J.A.R.V.I.S</h1>
+  <div class="status">● SYSTÈME INITIALISÉ</div>
+</header>
+
+<div class="core">
+  <span>◉</span>
+</div>
+
+<h3 id="state">EN ATTENTE DE MONSIEUR</h3>
+
+<button onclick="listen()">🎙 PARLER À JARVIS</button>
+
+<div id="chat">
+  JARVIS : Bonjour Monsieur. Tous les systèmes sont prêts.
+</div>
+
+<input id="message" placeholder="Écrivez votre message...">
+
+<button onclick="send()">ENVOYER</button>
+
+<footer>
+  JARVIS AI — PERSONAL ASSISTANT
+</footer>
+
+<script>
+const history = [];
+
+function speak(text) {
+  if (!window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  const voice = new SpeechSynthesisUtterance(text);
+  voice.lang = "fr-FR";
+  voice.rate = 0.85;
+  voice.pitch = 0.75;
+  speechSynthesis.speak(voice);
+}
+
+function escapeHtml(str) {
+  const div = document.createElement("div");
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+function showChat(userText, jarvisText) {
+  document.getElementById("chat").innerHTML =
+    "<b>VOUS :</b> " + escapeHtml(userText) +
+    "<br><br><b>JARVIS :</b> " + escapeHtml(jarvisText);
+}
+
+async function askAI(text) {
+  try {
+    const res = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: text, history })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Erreur");
+    return data.reply;
+  } catch (e) {
+    return "Désolé Monsieur, je n'arrive pas à joindre mon cerveau pour le moment. (" + e.message + ")";
+  }
+}
+
+async function answer(text) {
+  const msg = text.toLowerCase();
+  let response = null;
+
+  if (/\bquelle heure\b|\bheure\b/.test(msg)) {
+    response = "Il est actuellement " + new Date().toLocaleTimeString("fr-FR");
+  }
+  else if (/\bdate\b/.test(msg)) {
+    response = "Nous sommes le " + new Date().toLocaleDateString("fr-FR");
+  }
+  else if (msg.includes("youtube")) {
+    response = "Ouverture de YouTube, Monsieur.";
+    window.open("https://www.youtube.com", "_blank");
+  }
+  else if (msg.includes("whatsapp")) {
+    response = "Ouverture de WhatsApp.";
+    window.open("https://wa.me/", "_blank");
+  }
+
+  if (response === null) {
+    document.getElementById("state").innerText = "JARVIS RÉFLÉCHIT...";
+    showChat(text, "...");
+    response = await askAI(text);
+    history.push({ role: "user", content: text });
+    history.push({ role: "assistant", content: response });
+  }
+
+  showChat(text, response);
+  document.getElementById("state").innerText = "EN ATTENTE DE MONSIEUR";
+  speak(response);
+  localStorage.setItem("dernier_message", text);
+}
+
+function send() {
+  const input = document.getElementById("message");
+  const text = input.value.trim();
+  if (text !== "") {
+    answer(text);
+    input.value = "";
+  }
+}
+
+function listen() {
+  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  if (!Recognition) {
+    document.getElementById("chat").innerText =
+      "La reconnaissance vocale n'est pas disponible sur ce navigateur. Essayez Chrome, ou utilisez le champ de texte.";
+    return;
+  }
+
+  const recognition = new Recognition();
+  recognition.lang = "fr-FR";
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 1;
+
+  recognition.onstart = function () {
+    document.getElementById("state").innerText = "J'ÉCOUTE...";
+  };
+
+  recognition.onresult = function (event) {
+    const text = event.results[0][0].transcript;
+    document.getElementById("message").value = text;
+    answer(text);
+  };
+
+  recognition.onerror = function (event) {
+    const messages = {
+      "not-allowed": "Accès au micro refusé. Autorisez le micro pour ce site dans Chrome (cadenas, à gauche de l'adresse).",
+      "service-not-allowed": "Le service de reconnaissance vocale n'est pas autorisé. Ouvrez la page directement dans Chrome.",
+      "no-speech": "Je n'ai rien entendu, Monsieur. Réessayez.",
+      "audio-capture": "Aucun micro détecté sur cet appareil.",
+      "network": "Problème de réseau. Vérifiez votre connexion internet."
+    };
+    document.getElementById("state").innerText = "ERREUR MICRO";
+    document.getElementById("chat").innerText =
+      messages[event.error] || ("Erreur micro : " + event.error);
+  };
+
+  recognition.onend = function () {
+    if (document.getElementById("state").innerText === "J'ÉCOUTE...") {
+      document.getElementById("state").innerText = "EN ATTENTE DE MONSIEUR";
+    }
+  };
+
+  try {
+    recognition.start();
+  } catch (e) {
+    document.getElementById("chat").innerText = "Impossible de démarrer le micro : " + e.message;
+  }
+}
+</script>
+
+</body>
+</html>
