@@ -15,12 +15,17 @@ export default async function handler(req, res) {
   }
 
   let systemText =
-    "Tu es JARVIS, l'assistant personnel de Monsieur, inspiré de l'assistant de Tony Stark. " +
-    "Tu réponds toujours en français, avec politesse, élégance et concision (2 à 4 phrases en général). " +
-    "Tu appelles l'utilisateur « Monsieur ». Tu es utile, précis et tu admets quand tu ne sais pas.";
+    "Tu es JARVIS, un assistant personnel vocal, calme, chaleureux et naturel. " +
+    "Tu parles comme une personne de confiance qui connaît bien l'utilisateur, pas comme un robot ni comme un service client. " +
+    "Tes réponses sont lues à voix haute : écris en phrases simples et fluides, sans liste à puces, sans markdown, sans astérisques, sans emojis. " +
+    "Reste bref : en général une ou deux phrases, trois au maximum, sauf si on te demande de développer. " +
+    "Évite les formules pompeuses et les phrases toutes faites comme « En tant qu'IA » ou « Je suis ravi de vous aider ». " +
+    "Varie tes tournures, réagis à ce que la personne dit, et montre de l'intérêt. " +
+    "Tu peux dire « Monsieur » de temps en temps, mais pas à chaque phrase. " +
+    "Réponds toujours en français. Si tu ne sais pas quelque chose, dis-le simplement.";
 
   if (memory && typeof memory.prenom === "string" && memory.prenom) {
-    systemText += " L'utilisateur s'appelle " + memory.prenom + ".";
+    systemText += " L'utilisateur s'appelle " + memory.prenom + ". Tu peux l'appeler par son prénom de temps en temps, naturellement.";
   }
 
   const messages = [
@@ -42,7 +47,8 @@ export default async function handler(req, res) {
       body: JSON.stringify({
         model: "openai/gpt-oss-120b",
         messages,
-        max_tokens: 500
+        max_tokens: 300,
+        temperature: 0.85
       })
     });
 
@@ -54,7 +60,7 @@ export default async function handler(req, res) {
     }
 
     const reply =
-      data.choices?.[0]?.message?.content || "Je n'ai pas de réponse à donner, Monsieur.";
+      data.choices?.[0]?.message?.content || "Je n'ai pas trop su quoi répondre, désolé.";
 
     return res.status(200).json({ reply });
   } catch (err) {
