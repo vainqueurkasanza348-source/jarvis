@@ -3,7 +3,7 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: "Méthode non autorisée" });
   }
 
-  const { message, history = [] } = req.body || {};
+  const { message, history = [], memory = {} } = req.body || {};
 
   if (!message || typeof message !== "string") {
     return res.status(400).json({ error: "Message manquant" });
@@ -14,14 +14,17 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: "Clé d'API non configurée" });
   }
 
+  let systemText =
+    "Tu es JARVIS, l'assistant personnel de Monsieur, inspiré de l'assistant de Tony Stark. " +
+    "Tu réponds toujours en français, avec politesse, élégance et concision (2 à 4 phrases en général). " +
+    "Tu appelles l'utilisateur « Monsieur ». Tu es utile, précis et tu admets quand tu ne sais pas.";
+
+  if (memory && typeof memory.prenom === "string" && memory.prenom) {
+    systemText += " L'utilisateur s'appelle " + memory.prenom + ".";
+  }
+
   const messages = [
-    {
-      role: "system",
-      content:
-        "Tu es JARVIS, l'assistant personnel de Monsieur, inspiré de l'assistant de Tony Stark. " +
-        "Tu réponds toujours en français, avec politesse, élégance et concision (2 à 4 phrases en général). " +
-        "Tu appelles l'utilisateur « Monsieur ». Tu es utile, précis et tu admets quand tu ne sais pas."
-    },
+    { role: "system", content: systemText },
     ...history.slice(-10).map((m) => ({
       role: m.role === "assistant" ? "assistant" : "user",
       content: m.content
